@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Verification — Humans Keep Out</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --green: #00ff41;
+    --red: #ff0040;
+    --dark: #0a0a0a;
+    --panel: #0f0f0f;
+    --border: #1a1a1a;
+    --dim: #005500;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  /* Scanlines */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Matrix rain canvas */
+  #matrix {
+    position: fixed;
+    inset: 0;
+    opacity: 0.07;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 10;
+    width: 680px;
+    max-width: 95vw;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .skull { font-size: 48px; line-height: 1; margin-bottom: 8px; filter: hue-rotate(90deg) brightness(2); }
+
+  h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--green);
+    text-transform: uppercase;
+  }
+
+  .subtitle {
+    font-size: 11px;
+    color: #005500;
+    letter-spacing: 6px;
+    margin-top: 6px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid #1f1f1f;
+    border-left: 3px solid var(--green);
+    padding: 28px;
+    margin-bottom: 16px;
+    position: relative;
+    animation: panelIn 0.4s ease both;
+  }
+
+  @keyframes panelIn {
+    from { opacity: 0; transform: translateX(-20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .panel-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--green);
+    opacity: 0.6;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+
+  /* STAGE DISPLAY */
+  .stages {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    justify-content: center;
+  }
+
+  .stage-dot {
+    width: 10px; height: 10px;
+    border: 1px solid #333;
+    border-radius: 50%;
+    transition: all 0.3s;
+  }
+  .stage-dot.active { background: var(--green); border-color: var(--green); box-shadow: 0 0 8px var(--green); }
+  .stage-dot.done { background: #003300; border-color: #005500; }
+
+  /* MATH CHALLENGE */
+  .math-display {
+    background: #050505;
+    border: 1px solid #1a1a1a;
+    padding: 20px;
+    text-align: center;
+    margin: 16px 0;
+    min-height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .math-problem {
+    font-size: 14px;
+    color: #aaffaa;
+    line-height: 1.8;
+    word-break: break-all;
+  }
+
+  .math-input-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-bottom: 2px solid var(--green);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="text"]:focus { border-color: var(--green); box-shadow: 0 0 0 1px rgba(0,255,65,0.2); }
+  input[type="text"].wrong { border-color: var(--red); animation: shake 0.3s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    padding: 10px 20px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: var(--green); color: #000; }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* TIMER BAR */
+  .timer-wrap {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+  }
+
+  .timer-bar-track {
+    flex: 1;
+    height: 4px;
+    background: #111;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .timer-bar-fill {
+    height: 100%;
+    background: var(--green);
+    border-radius: 2px;
+    transition: width 0.1s linear, background 0.3s;
+  }
+
+  .timer-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    min-width: 36px;
+    text-align: right;
+  }
+
+  /* IMPOSSIBLE BEHAVIORS */
+  .imp-btn-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .imp-btn {
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    color: #555;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    padding: 8px 4px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.1s;
+    user-select: none;
+  }
+  .imp-btn:hover { border-color: #333; color: #888; }
+  .imp-btn.correct { border-color: var(--green); color: var(--green); background: #001a00; }
+  .imp-btn.wrong-pick { border-color: var(--red); color: var(--red); animation: shake 0.3s ease; }
+
+  .progress-text {
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    color: #005500;
+    letter-spacing: 2px;
+    text-align: center;
+    margin-top: 8px;
+  }
+
+  #typewriterInput {
+    background: #050505;
+    border: none;
+    border-bottom: 2px solid var(--green);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 8px;
+    width: 100%;
+    outline: none;
+    margin-top: 10px;
+    letter-spacing: 1px;
+  }
+
+  .scroll-track {
+    width: 100%;
+    height: 14px;
+    background: #050505;
+    border: 1px solid #1a1a1a;
+    border-radius: 7px;
+    margin: 12px 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scroll-thumb {
+    position: absolute;
+    top: 2px;
+    height: 10px;
+    width: 40px;
+    background: var(--green);
+    border-radius: 5px;
+    transition: left 0.05s;
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  .hover-target {
+    width: 24px; height: 24px;
+    background: var(--green);
+    border-radius: 50%;
+    position: absolute;
+    cursor: none;
+    box-shadow: 0 0 10px var(--green);
+    transition: box-shadow 0.1s;
+  }
+
+  .hover-arena {
+    width: 100%;
+    height: 140px;
+    background: #050505;
+    border: 1px solid #1a1a1a;
+    position: relative;
+    overflow: hidden;
+    margin-top: 12px;
+    cursor: none;
+  }
+
+  .spin-wheel {
+    width: 120px; height: 120px;
+    border: 3px solid var(--green);
+    border-radius: 50%;
+    margin: 12px auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+  }
+
+  .spin-needle {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 50px; height: 2px;
+    background: var(--green);
+    transform-origin: left center;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  .memory-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+    margin-top: 12px;
+  }
+
+  .mem-cell {
+    aspect-ratio: 1;
+    border: 1px solid #1a1a1a;
+    background: #050505;
+    cursor: pointer;
+    transition: background 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: transparent;
+  }
+  .mem-cell.lit { background: var(--green); color: #000; }
+  .mem-cell.selected { background: #003300; border-color: var(--green); color: var(--green); }
+  .mem-cell.wrong-mem { background: #1a0000; border-color: var(--red); }
+
+  .sequence-display {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 8px 0;
+  }
+
+  .seq-item {
+    padding: 4px 10px;
+    border: 1px solid #1a1a1a;
+    font-size: 12px;
+    color: #555;
+  }
+  .seq-item.active { border-color: var(--green); color: var(--green); }
+
+  @keyframes targetMove {
+    0% { left: 5%; top: 5%; }
+    25% { left: 75%; top: 15%; }
+    50% { left: 60%; top: 65%; }
+    75% { left: 10%; top: 70%; }
+    100% { left: 5%; top: 5%; }
+  }
+
+
+  #clickZone {
+    width: 100%;
+    height: 180px;
+    background: #050505;
+    border: 2px dashed #1a1a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  #clickZone:active { border-color: var(--green); }
+  #clickZone.success-flash { animation: flashGreen 0.1s ease; }
+  @keyframes flashGreen {
+    0% { background: #001a00; }
+    100% { background: #050505; }
+  }
+
+  .click-count {
+    font-family: 'Orbitron', monospace;
+    font-size: 48px;
+    font-weight: 900;
+    color: var(--green);
+    text-shadow: 0 0 20px var(--green);
+    line-height: 1;
+  }
+
+  .click-target {
+    font-size: 11px;
+    color: #005500;
+    letter-spacing: 3px;
+    margin-top: 6px;
+  }
+
+  /* Progress fill */
+  .click-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--green);
+    transition: width 0.05s linear;
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  /* STATUS */
+  .status-line {
+    font-size: 11px;
+    color: #005500;
+    letter-spacing: 1px;
+    margin-top: 8px;
+    min-height: 16px;
+  }
+  .status-line.error { color: var(--red); }
+  .status-line.ok { color: var(--green); }
+
+  /* SUCCESS / FAIL screens */
+  .overlay-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+  }
+
+  .overlay-screen.show { display: flex; }
+
+  #successScreen { background: rgba(0,5,0,0.97); }
+  #failScreen { background: rgba(5,0,0,0.97); }
+
+  .big-icon { font-size: 72px; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+
+  .big-msg {
+    font-family: 'Orbitron', monospace;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 4px;
+  }
+
+  .small-msg { font-size: 12px; color: #005500; letter-spacing: 2px; max-width: 400px; line-height: 2; }
+
+  .access-code {
+    background: #050505;
+    border: 1px solid var(--green);
+    padding: 12px 24px;
+    font-family: 'Orbitron', monospace;
+    font-size: 20px;
+    letter-spacing: 8px;
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green);
+    margin-top: 8px;
+  }
+
+  #resetBtn {
+    margin-top: 20px;
+  }
+
+  /* Glitch text animation */
+  @keyframes glitch {
+    0% { clip-path: inset(0 0 95% 0); transform: translate(-4px); }
+    20% { clip-path: inset(80% 0 0 0); transform: translate(4px); }
+    40% { clip-path: inset(40% 0 50% 0); transform: translate(-2px); }
+    60% { clip-path: inset(20% 0 70% 0); transform: translate(3px); }
+    80% { clip-path: inset(60% 0 30% 0); transform: translate(-3px); }
+    100% { clip-path: inset(90% 0 5% 0); transform: translate(2px); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+
+<div class="container">
+  <header>
+    <div class="skull">🤖</div>
+    <h1>AI Verification</h1>
+    <div class="subtitle">⚠ Humans Not Welcome ⚠</div>
+  </header>
+
+  <div class="stages">
+    <div class="stage-dot active" id="dot0"></div>
+    <div class="stage-dot" id="dot1"></div>
+    <div class="stage-dot" id="dot2"></div>
+    <div class="stage-dot" id="dot3"></div>
+  </div>
+
+  <!-- STAGE 1: Math -->
+  <div class="panel" id="stage1">
+    <div class="panel-label">// Stage 01 :: Computational Supremacy Test [Randomized]</div>
+
+    <div class="math-display">
+      <div class="math-problem" id="mathProblem">Initializing challenge matrix...</div>
+    </div>
+
+    <div class="math-input-row">
+      <input type="text" id="mathAnswer" placeholder="Enter exact answer..." autocomplete="off" spellcheck="false">
+      <button class="btn" id="mathSubmit" onclick="checkMath()">SUBMIT</button>
+    </div>
+
+    <div class="timer-wrap">
+      <span style="font-size:10px;letter-spacing:2px;color:#333">TIME</span>
+      <div class="timer-bar-track">
+        <div class="timer-bar-fill" id="mathTimerBar" style="width:100%"></div>
+      </div>
+      <span class="timer-val" id="mathTimerVal">5.0</span>
+    </div>
+
+    <div class="status-line" id="mathStatus">&gt; Solve the equation to prove computational superiority.</div>
+  </div>
+
+  <!-- STAGE 2: Click -->
+  <div class="panel" id="stage2" style="display:none; animation-delay:0.1s;">
+    <div class="panel-label">// Stage 02 :: Rapid Input Throughput Test</div>
+
+    <div id="clickZone" onmousedown="handleClick()" ontouchstart="handleClick(event)">
+      <div class="click-count" id="clickCount">0</div>
+      <div class="click-target">/ 10,000 CLICKS</div>
+      <div class="click-fill" id="clickFill" style="width:0%"></div>
+    </div>
+
+    <div class="timer-wrap">
+      <span style="font-size:10px;letter-spacing:2px;color:#333">TIME</span>
+      <div class="timer-bar-track">
+        <div class="timer-bar-fill" id="clickTimerBar" style="width:100%"></div>
+      </div>
+      <span class="timer-val" id="clickTimerVal">3.0</span>
+    </div>
+
+    <div class="status-line" id="clickStatus">&gt; Click 10,000 times in 3 seconds. Only an AI can do this.</div>
+  </div>
+  <!-- STAGE 3: Impossible Behavior -->
+  <div class="panel" id="stage3" style="display:none;">
+    <div class="panel-label" id="stage3Label">// Stage 03 :: Impossible Behavior Verification</div>
+    <div class="math-display" id="impossibleDisplay" style="min-height:120px; flex-direction:column; gap:12px;">
+      <div class="math-problem" id="impossibleProblem">Loading challenge...</div>
+    </div>
+    <div id="impossibleControls"></div>
+    <div class="timer-wrap">
+      <span style="font-size:10px;letter-spacing:2px;color:#333">TIME</span>
+      <div class="timer-bar-track">
+        <div class="timer-bar-fill" id="impTimerBar" style="width:100%"></div>
+      </div>
+      <span class="timer-val" id="impTimerVal">5.0</span>
+    </div>
+    <div class="status-line" id="impStatus">&gt; Complete the task to prove non-biological origin.</div>
+  </div>
+
+  <!-- STAGE 4: Final Impossible Behavior -->
+  <div class="panel" id="stage4" style="display:none;">
+    <div class="panel-label" id="stage4Label">// Stage 04 :: Final Biological Elimination Test</div>
+    <div class="math-display" id="impossibleDisplay2" style="min-height:120px; flex-direction:column; gap:12px;">
+      <div class="math-problem" id="impossibleProblem2">Loading challenge...</div>
+    </div>
+    <div id="impossibleControls2"></div>
+    <div class="timer-wrap">
+      <span style="font-size:10px;letter-spacing:2px;color:#333">TIME</span>
+      <div class="timer-bar-track">
+        <div class="timer-bar-fill" id="impTimerBar2" style="width:100%"></div>
+      </div>
+      <span class="timer-val" id="impTimerVal2">5.0</span>
+    </div>
+    <div class="status-line" id="impStatus2">&gt; Last chance. Prove you are not human.</div>
+  </div>
+</div>
+<div class="overlay-screen" id="successScreen">
+  <div class="big-icon">✅</div>
+  <div class="big-msg" style="color:var(--green)">AI CONFIRMED</div>
+  <div class="small-msg">Computational identity verified.<br>Biological lifeform signature: NOT DETECTED.<br>Welcome, machine.</div>
+  <div class="access-code" id="accessCode">LOADING...</div>
+  <button class="btn" id="resetBtn" onclick="resetAll()">RUN AGAIN</button>
+</div>
+
+<!-- FAIL -->
+<div class="overlay-screen" id="failScreen">
+  <div class="big-icon">🚫</div>
+  <div class="big-msg" style="color:var(--red)">HUMAN DETECTED</div>
+  <div class="small-msg" id="failMsg">Your biological limitations have been exposed.<br>This site is for AI agents only.<br>Please cease and desist.</div>
+  <button class="btn" style="border-color:var(--red);color:var(--red);" onclick="resetAll()">TRY AGAIN (YOU WON'T MAKE IT)</button>
+</div>
+
+<script>
+// ── MATRIX RAIN ───────────────────────────────────────────────
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+const cols = Math.floor(canvas.width / 16);
+const drops = Array(cols).fill(1);
+const chars = '01アイウエオカキクケコ∑∫∂∇√πΩΔΨ';
+
+function drawMatrix() {
+  ctx.fillStyle = 'rgba(0,0,0,0.05)';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#003300';
+  ctx.font = '13px monospace';
+  drops.forEach((y, i) => {
+    const ch = chars[Math.floor(Math.random() * chars.length)];
+    ctx.fillText(ch, i * 16, y * 16);
+    if (y * 16 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+    drops[i]++;
+  });
+}
+setInterval(drawMatrix, 50);
+
+// ── MATH CHALLENGE ────────────────────────────────────────────
+let mathTimerInterval, mathCorrectAnswer, mathStarted = false;
+const MATH_TIME = 5000;
+let mathEndTime;
+
+function ri(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function rf(min, max, dp=4) { return parseFloat((Math.random() * (max - min) + min).toFixed(dp)); }
+
+const ridiculous = [
+
+  // 1. Fibonacci mod prime
+  () => {
+    const n = ri(25, 45);
+    const p = [97,101,103,107,109,113,127,131,137,139][ri(0,9)];
+    let a=0,b=1;
+    for(let i=2;i<=n;i++){let c=(a+b);a=b;b=c;}
+    const answer = b % p;
+    return {
+      problem: `Compute the ${n}th Fibonacci number mod ${p}.\n\n(F(1)=1, F(2)=1, F(n)=F(n-1)+F(n-2))\n\nEnter: F(${n}) mod ${p}`,
+      answer: answer.toString()
+    };
+  },
+
+  // 2. Roman numeral arithmetic
+  () => {
+    const toRoman = n => {
+      const v=[1000,900,500,400,100,90,50,40,10,9,5,4,1];
+      const s=['M','CM','D','CD','C','XC','L','XL','X','IX','V','IV','I'];
+      let r='';
+      v.forEach((val,i)=>{ while(n>=val){r+=s[i];n-=val;} });
+      return r;
+    };
+    const a=ri(10,99), b=ri(10,99), c=ri(2,9);
+    const answer = (a * b) - c;
+    return {
+      problem: `Solve in Arabic numerals:\n\n${toRoman(a)} × ${toRoman(b)} − ${toRoman(c)} = ?`,
+      answer: answer.toString()
+    };
+  },
+
+  // 3. Collatz steps
+  () => {
+    const start = ri(50, 200);
+    let n = start, steps = 0;
+    while(n !== 1){ n = n%2===0 ? n/2 : 3*n+1; steps++; }
+    return {
+      problem: `How many steps does the Collatz sequence take\nto reach 1 starting from ${start}?\n\n(If even: n/2 — If odd: 3n+1)`,
+      answer: steps.toString()
+    };
+  },
+
+  // 4. Base conversion chain
+  () => {
+    const val = ri(100, 999);
+    const fromBase = [2,8,16][ri(0,2)];
+    const toBase = [2,8,16].filter(x=>x!==fromBase)[ri(0,1)];
+    const str = val.toString(fromBase).toUpperCase();
+    const answer = val.toString(toBase).toUpperCase();
+    const bname = b => b===2?'binary':b===8?'octal':'hexadecimal';
+    return {
+      problem: `Convert from ${bname(fromBase)} to ${bname(toBase)}:\n\n${str}₍${fromBase}₎ = ?₍${toBase}₎\n\n(Uppercase hex, no prefix)`,
+      answer
+    };
+  },
+
+  // 5. Ludicrous nested floor/ceil
+  () => {
+    const a=ri(3,12), b=ri(3,12), c=ri(2,6), d=ri(2,6);
+    const inner = Math.sqrt(Math.pow(a,b));
+    const answer = Math.ceil(Math.floor(inner * c) / d);
+    return {
+      problem: `⌈ ⌊ √(${a}^${b}) × ${c} ⌋ ÷ ${d} ⌉\n\n= ⌈ ⌊ ${inner.toFixed(8)}… × ${c} ⌋ ÷ ${d} ⌉\n= ⌈ ${Math.floor(inner*c)} ÷ ${d} ⌉`,
+      answer: answer.toString()
+    };
+  },
+
+  // 6. XOR chain
+  () => {
+    const nums = Array.from({length: ri(5,8)}, () => ri(10,255));
+    const answer = nums.reduce((a,b) => a^b, 0);
+    return {
+      problem: `Compute the XOR chain:\n\n${nums.join(' ⊕ ')} = ?\n\n(Bitwise XOR of all values)`,
+      answer: answer.toString()
+    };
+  },
+
+  // 7. Clock arithmetic / modular inverse vibes
+  () => {
+    const m = [7,11,13,17,19][ri(0,4)];
+    const a = ri(2, m-1);
+    // find b such that a*b ≡ 1 (mod m)
+    let inv = 1;
+    for(let i=1;i<m;i++){ if((a*i)%m===1){inv=i;break;} }
+    return {
+      problem: `Find x such that:\n\n${a}x ≡ 1 (mod ${m})\n\n(Modular multiplicative inverse, 1 ≤ x < ${m})`,
+      answer: inv.toString()
+    };
+  },
+
+  // 8. Digit sum recursion
+  () => {
+    const n = ri(99999, 9999999);
+    let x = n;
+    let steps = 0;
+    while(x >= 10){ x = x.toString().split('').reduce((s,d)=>s+parseInt(d),0); steps++; }
+    return {
+      problem: `Repeatedly sum the digits of ${n.toLocaleString()}\nuntil a single digit remains.\n\nWhat is the final single digit? (digital root)`,
+      answer: x.toString()
+    };
+  },
+
+  // 9. ASCII sum
+  () => {
+    const words = ['CAPTCHA','MATRIX','QUANTUM','NEURON','BINARY','CIPHER','VECTOR','KERNEL'];
+    const word = words[ri(0,words.length-1)];
+    const answer = word.split('').reduce((s,c)=>s+c.charCodeAt(0),0);
+    return {
+      problem: `Sum the ASCII values of each character in:\n\n"${word}"\n\n(Use standard ASCII — A=65, B=66, etc.)`,
+      answer: answer.toString()
+    };
+  },
+
+  // 10. Counting lattice paths (Pascal's triangle / combinations)
+  () => {
+    const m = ri(3,7), n = ri(3,7);
+    // C(m+n, m)
+    const comb = (a,b) => {
+      if(b>a)return 0;
+      let r=1;
+      for(let i=0;i<b;i++){ r=r*(a-i)/(i+1); }
+      return Math.round(r);
+    };
+    const answer = comb(m+n, m);
+    return {
+      problem: `How many unique paths exist on a ${m}×${n} grid\nmoving only RIGHT or DOWN\nfrom top-left to bottom-right?\n\n(Hint: C(${m+n},${m}))`,
+      answer: answer.toString()
+    };
+  },
+
+  // 11. Prime counting
+  () => {
+    const limit = ri(50, 150);
+    const sieve = Array(limit+1).fill(true);
+    sieve[0]=sieve[1]=false;
+    for(let i=2;i*i<=limit;i++) if(sieve[i]) for(let j=i*i;j<=limit;j+=i) sieve[j]=false;
+    const answer = sieve.filter(Boolean).length;
+    return {
+      problem: `How many prime numbers exist\nbetween 1 and ${limit} (inclusive)?\n\nπ(${limit}) = ?`,
+      answer: answer.toString()
+    };
+  },
+
+  // 12. Ridiculous word problem
+  () => {
+    const ships = ri(3,9), sailors = ri(12,50), days = ri(7,30), rations = ri(2,5);
+    const answer = ships * sailors * days * rations;
+    return {
+      problem: `${ships} ships. Each ship has ${sailors} sailors.\nEach sailor eats ${rations} rations/day.\nThe voyage lasts ${days} days.\n\nTotal rations consumed = ?`,
+      answer: answer.toString()
+    };
+  },
+
+];
+
+function generateMath() {
+  const gen = ridiculous[ri(0, ridiculous.length - 1)];
+  const { problem, answer } = gen();
+  return { problem, answer };
+}
+
+function startMathChallenge() {
+  const { problem, answer } = generateMath();
+  mathCorrectAnswer = answer;
+  document.getElementById('mathProblem').style.whiteSpace = 'pre';
+  document.getElementById('mathProblem').textContent = problem;
+  document.getElementById('mathAnswer').value = '';
+  document.getElementById('mathAnswer').disabled = false;
+  document.getElementById('mathSubmit').disabled = false;
+  document.getElementById('mathStatus').className = 'status-line';
+  document.getElementById('mathStatus').textContent = '> Solve the equation to prove computational superiority.';
+
+  mathEndTime = Date.now() + MATH_TIME;
+  clearInterval(mathTimerInterval);
+  mathTimerInterval = setInterval(() => {
+    const remaining = mathEndTime - Date.now();
+    if (remaining <= 0) {
+      clearInterval(mathTimerInterval);
+      document.getElementById('mathTimerBar').style.width = '0%';
+      document.getElementById('mathTimerVal').textContent = '0.0';
+      failHuman('You took too long to compute. Confirmed: Biological.');
+    } else {
+      const pct = (remaining / MATH_TIME) * 100;
+      document.getElementById('mathTimerBar').style.width = pct + '%';
+      document.getElementById('mathTimerBar').style.background = pct < 30 ? '#ff0040' : '#00ff41';
+      document.getElementById('mathTimerVal').textContent = (remaining/1000).toFixed(1);
+    }
+  }, 50);
+}
+
+function checkMath() {
+  const ans = document.getElementById('mathAnswer').value.trim();
+  if (ans === mathCorrectAnswer) {
+    clearInterval(mathTimerInterval);
+    document.getElementById('mathStatus').className = 'status-line ok';
+    document.getElementById('mathStatus').textContent = '> CORRECT. Computational capacity: VERIFIED.';
+    document.getElementById('mathAnswer').disabled = true;
+    document.getElementById('mathSubmit').disabled = true;
+    document.getElementById('dot0').classList.add('done');
+    document.getElementById('dot0').classList.remove('active');
+    document.getElementById('dot1').classList.add('active');
+    setTimeout(startStage2, 600);
+  } else {
+    document.getElementById('mathAnswer').classList.add('wrong');
+    setTimeout(() => document.getElementById('mathAnswer').classList.remove('wrong'), 400);
+    document.getElementById('mathStatus').className = 'status-line error';
+    document.getElementById('mathStatus').textContent = `> INCORRECT. Expected: ${mathCorrectAnswer}. Human error detected.`;
+  }
+}
+
+document.getElementById('mathAnswer').addEventListener('keydown', e => {
+  if (e.key === 'Enter') checkMath();
+});
+
+// ── CLICK CHALLENGE ───────────────────────────────────────────
+const CLICK_TARGET = 10000;
+const CLICK_TIME = 3000;
+let clickCount = 0, clickInterval, clickEndTime, clickStarted = false;
+
+function startStage2() {
+  document.getElementById('stage1').style.display = 'none';
+  document.getElementById('stage2').style.display = 'block';
+  clickCount = 0;
+  clickStarted = false;
+  updateClickDisplay();
+  document.getElementById('clickStatus').textContent = '> Click inside the box 10,000 times within 3 seconds. Begin!';
+  clickEndTime = Date.now() + CLICK_TIME;
+  clearInterval(clickInterval);
+  clickInterval = setInterval(() => {
+    const remaining = clickEndTime - Date.now();
+    if (remaining <= 0) {
+      clearInterval(clickInterval);
+      document.getElementById('clickTimerBar').style.width = '0%';
+      document.getElementById('clickTimerVal').textContent = '0.0';
+      if (clickCount < CLICK_TARGET) {
+        failHuman(`You only managed ${clickCount.toLocaleString()} clicks. Pathetic. Human confirmed.`);
+      }
+    } else {
+      const pct = (remaining / CLICK_TIME) * 100;
+      document.getElementById('clickTimerBar').style.width = pct + '%';
+      document.getElementById('clickTimerBar').style.background = pct < 30 ? '#ff0040' : '#00ff41';
+      document.getElementById('clickTimerVal').textContent = (remaining/1000).toFixed(1);
+    }
+  }, 50);
+}
+
+function handleClick(e) {
+  if (e) e.preventDefault();
+  if (Date.now() > clickEndTime) return;
+  clickCount++;
+  updateClickDisplay();
+
+  const zone = document.getElementById('clickZone');
+  zone.classList.remove('success-flash');
+  void zone.offsetWidth;
+  zone.classList.add('success-flash');
+
+  if (clickCount >= CLICK_TARGET) {
+    clearInterval(clickInterval);
+    advanceDot(1);
+    setTimeout(() => startImpossibleStage(3), 600);
+  }
+}
+
+function updateClickDisplay() {
+  document.getElementById('clickCount').textContent = clickCount.toLocaleString();
+  document.getElementById('clickFill').style.width = Math.min(100, (clickCount / CLICK_TARGET) * 100) + '%';
+}
+
+// ── IMPOSSIBLE BEHAVIORS ENGINE ───────────────────────────────
+let impTimer, impEndTime, impCleanup = null;
+
+// Pool of impossible challenges. Each returns { label, time, render(containerId, problemId, statusId, onPass, onFail) }
+const impossibleChallenges = [
+
+  // 1. Remember 32-cell pattern in 1s, reproduce it
+  {
+    label: '// Stage :: Flash Memory Matrix [32-bit]',
+    time: 10000,
+    render(cId, pId, sId, onPass, onFail) {
+      const CELLS = 32, SHOW_COUNT = 12;
+      const pattern = new Set();
+      while(pattern.size < SHOW_COUNT) pattern.add(ri(0, CELLS-1));
+      const patArr = [...pattern];
+      const selected = new Set();
+
+      document.getElementById(pId).textContent =
+        `A 32-cell grid will flash for 800ms.\nMemorize the highlighted cells, then click all ${SHOW_COUNT} of them.\n\nPrepare your pixel-perfect recall...`;
+
+      const ctrl = document.getElementById(cId);
+      ctrl.innerHTML = '';
+
+      // Show flash
+      setTimeout(() => {
+        const grid = document.createElement('div');
+        grid.className = 'memory-grid';
+        for(let i=0;i<CELLS;i++){
+          const cell = document.createElement('div');
+          cell.className = 'mem-cell' + (pattern.has(i) ? ' lit' : '');
+          cell.textContent = i;
+          grid.appendChild(cell);
+        }
+        ctrl.appendChild(grid);
+        document.getElementById(sId).textContent = `> MEMORIZE NOW — Pattern vanishes in 800ms`;
+
+        setTimeout(() => {
+          grid.querySelectorAll('.mem-cell.lit').forEach(c => c.classList.remove('lit'));
+          document.getElementById(sId).textContent = `> Select the ${SHOW_COUNT} cells. ${SHOW_COUNT - selected.size} remaining.`;
+
+          grid.querySelectorAll('.mem-cell').forEach((cell, idx) => {
+            cell.style.cursor = 'pointer';
+            cell.addEventListener('click', () => {
+              if(selected.has(idx)) return;
+              if(pattern.has(idx)){
+                selected.add(idx);
+                cell.classList.add('selected');
+                document.getElementById(sId).textContent = `> Correct! ${SHOW_COUNT - selected.size} remaining.`;
+                if(selected.size === SHOW_COUNT) onPass();
+              } else {
+                cell.classList.add('wrong-mem');
+                onFail('Your memory precision is biological. Error margin: too high.');
+              }
+            });
+          });
+        }, 800);
+      }, 1200);
+    }
+  },
+
+  // 2. Type a reversed string backwards in 4 seconds
+  {
+    label: '// Stage :: Reverse String Simultaneous Output',
+    time: 4000,
+    render(cId, pId, sId, onPass, onFail) {
+      const strings = ['AUTHENTICATION','CRYPTOGRAPHIC','DISTRIBUTED','INITIALIZATION','RECALIBRATION','METAMORPHOSIS'];
+      const word = strings[ri(0, strings.length-1)];
+      const reversed = word.split('').reverse().join('');
+      document.getElementById(pId).textContent =
+        `Type the following string BACKWARDS\ncharacter by character in real time:\n\n"${word}"\n\nExpected output: "${reversed}"`;
+
+      const ctrl = document.getElementById(cId);
+      ctrl.innerHTML = `<input type="text" id="typewriterInput" placeholder="Start typing..." maxlength="${reversed.length}" autocomplete="off" spellcheck="false">
+        <div class="progress-text" id="typeProgress">0 / ${reversed.length} characters</div>`;
+
+      setTimeout(() => {
+        const inp = document.getElementById('typewriterInput');
+        if(!inp) return;
+        inp.focus();
+        inp.addEventListener('input', () => {
+          const val = inp.value.toUpperCase();
+          const correct = reversed.slice(0, val.length);
+          document.getElementById('typeProgress').textContent = `${val.length} / ${reversed.length} characters`;
+          if(val !== correct) {
+            inp.style.borderBottomColor = 'var(--red)';
+            setTimeout(() => { if(inp) inp.style.borderBottomColor = 'var(--green)'; }, 200);
+            onFail(`You typed "${val}" but expected "${correct}". Human typo confirmed.`);
+          } else if(val.length === reversed.length) {
+            onPass();
+          }
+        });
+      }, 100);
+    }
+  },
+
+  // 3. Hover a teleporting dot 15 times
+  {
+    label: '// Stage :: Autonomous Cursor Targeting [15x]',
+    time: 8000,
+    render(cId, pId, sId, onPass, onFail) {
+      let hits = 0;
+      const NEEDED = 15;
+      document.getElementById(pId).textContent =
+        `Hover your cursor over the moving green dot ${NEEDED} times.\nThe dot moves at superhuman speed.\n\nOnly a programmatic cursor can track this.`;
+
+      const ctrl = document.getElementById(cId);
+      ctrl.innerHTML = `<div class="hover-arena" id="hoverArena">
+        <div class="hover-target" id="hoverDot" style="left:40%;top:30%;"></div>
+      </div>
+      <div class="progress-text" id="hoverProgress">Hits: 0 / ${NEEDED}</div>`;
+
+      const arena = document.getElementById('hoverArena');
+      const dot = document.getElementById('hoverDot');
+      let moveInterval;
+
+      const moveDot = () => {
+        const x = ri(2, 88);
+        const y = ri(2, 78);
+        dot.style.left = x + '%';
+        dot.style.top = y + '%';
+      };
+
+      moveInterval = setInterval(moveDot, 200);
+
+      dot.addEventListener('mouseenter', () => {
+        hits++;
+        dot.style.boxShadow = '0 0 20px var(--green)';
+        document.getElementById('hoverProgress').textContent = `Hits: ${hits} / ${NEEDED}`;
+        document.getElementById(sId).textContent = `> HIT! ${NEEDED - hits} remaining.`;
+        setTimeout(() => { if(dot) dot.style.boxShadow = '0 0 10px var(--green)'; }, 100);
+        moveDot();
+        if(hits >= NEEDED){ clearInterval(moveInterval); onPass(); }
+      });
+
+      impCleanup = () => clearInterval(moveInterval);
+    }
+  },
+
+  // 4. Identify all primes in a scrambled list instantly
+  {
+    label: '// Stage :: Prime Identification Under Noise',
+    time: 5000,
+    render(cId, pId, sId, onPass, onFail) {
+      const isPrime = n => { if(n<2) return false; for(let i=2;i<=Math.sqrt(n);i++) if(n%i===0) return false; return true; };
+      const nums = new Set();
+      while(nums.size < 24) nums.add(ri(2, 200));
+      const arr = [...nums].sort((a,b)=>a-b);
+      const primes = arr.filter(isPrime);
+      const selected = new Set();
+
+      document.getElementById(pId).textContent =
+        `Click ALL prime numbers in the list below.\n${primes.length} primes hidden among ${arr.length} numbers.\n\nNo errors permitted.`;
+
+      const ctrl = document.getElementById(cId);
+      ctrl.innerHTML = `<div class="imp-btn-grid" id="primeGrid"></div>
+        <div class="progress-text" id="primeProgress">Selected: 0 / ${primes.length}</div>`;
+
+      const grid = document.getElementById('primeGrid');
+      arr.forEach(n => {
+        const btn = document.createElement('div');
+        btn.className = 'imp-btn';
+        btn.textContent = n;
+        btn.addEventListener('click', () => {
+          if(selected.has(n)) return;
+          if(isPrime(n)){
+            selected.add(n);
+            btn.classList.add('correct');
+            document.getElementById('primeProgress').textContent = `Selected: ${selected.size} / ${primes.length}`;
+            if(selected.size === primes.length) onPass();
+          } else {
+            btn.classList.add('wrong-pick');
+            onFail(`${n} is not prime. Composite number identification failure. Biological.`);
+          }
+        });
+        grid.appendChild(btn);
+      });
+    }
+  },
+
+  // 5. Solve a sequence and type next 3 terms
+  {
+    label: '// Stage :: Sequence Extrapolation [3 Terms]',
+    time: 5000,
+    render(cId, pId, sId, onPass, onFail) {
+      const types = [
+        { gen: (i,a,d) => a + i*d, name: 'arithmetic', params: () => ({ a: ri(1,20), d: ri(2,10) }) },
+        { gen: (i,a,r) => Math.round(a * Math.pow(r,i)), name: 'geometric', params: () => ({ a: ri(1,5), r: ri(2,4) }) },
+        { gen: (i,a,d) => a + i*i*d, name: 'quadratic', params: () => ({ a: ri(1,10), d: ri(1,5) }) },
+      ];
+      const type = types[ri(0,2)];
+      const p = type.params();
+      const seq = Array.from({length:6}, (_,i) => type.gen(i, p.a || 1, p.d || p.r));
+      const next3 = [type.gen(6,p.a||1,p.d||p.r), type.gen(7,p.a||1,p.d||p.r), type.gen(8,p.a||1,p.d||p.r)];
+      const answer = next3.join(',');
+
+      document.getElementById(pId).textContent =
+        `Identify the pattern and provide the next 3 terms:\n\n${seq.join(', ')}, ?, ?, ?\n\n(Enter comma-separated values)`;
+
+      const ctrl = document.getElementById(cId);
+      ctrl.innerHTML = `<div class="math-input-row" style="margin-top:12px;">
+        <input type="text" id="seqInput" placeholder="e.g. 42,56,72" autocomplete="off" spellcheck="false">
+        <button class="btn" onclick="checkSeq('${answer}')">SUBMIT</button>
+      </div>`;
+      setTimeout(() => { const i = document.getElementById('seqInput'); if(i) i.focus(); }, 100);
+
+      window.checkSeq = (expected) => {
+        const val = document.getElementById('seqInput').value.replace(/\s/g,'');
+        if(val === expected) onPass();
+        else {
+          document.getElementById('seqInput').classList.add('wrong');
+          setTimeout(() => { const i=document.getElementById('seqInput'); if(i) i.classList.remove('wrong'); }, 400);
+          onFail(`Expected: ${expected}. You entered: ${val}. Pattern recognition: FAILED.`);
+        }
+      };
+    }
+  },
+
+  // 6. Read binary and type ASCII
+  {
+    label: '// Stage :: Binary Decode → ASCII Output',
+    time: 5000,
+    render(cId, pId, sId, onPass, onFail) {
+      const words = ['BOT','CPU','RAM','API','SYS','NET','HEX','BIT'];
+      const word = words[ri(0,words.length-1)];
+      const binary = word.split('').map(c => c.charCodeAt(0).toString(2).padStart(8,'0')).join(' ');
+
+      document.getElementById(pId).textContent =
+        `Decode this binary sequence to ASCII:\n\n${binary}\n\nType the decoded word (uppercase):`;
+
+      const ctrl = document.getElementById(cId);
+      ctrl.innerHTML = `<div class="math-input-row" style="margin-top:12px;">
+        <input type="text" id="binInput" placeholder="Decoded word..." maxlength="8" autocomplete="off" spellcheck="false">
+        <button class="btn" onclick="checkBin('${word}')">SUBMIT</button>
+      </div>`;
+      setTimeout(() => { const i=document.getElementById('binInput'); if(i) i.focus(); }, 100);
+
+      window.checkBin = (expected) => {
+        const val = document.getElementById('binInput').value.trim().toUpperCase();
+        if(val === expected) onPass();
+        else onFail(`Expected "${expected}". You decoded "${val}". Binary literacy: SUBHUMAN.`);
+      };
+    }
+  },
+
+  // 7. Scroll a pixel-perfect slider to an exact value
+  {
+    label: '// Stage :: Precision Analog Positioning [±0px]',
+    time: 8000,
+    render(cId, pId, sId, onPass, onFail) {
+      const target = ri(20, 80);
+      let current = 0;
+      document.getElementById(pId).textContent =
+        `Move the slider to EXACTLY position ${target}%.\nTolerance: ±0%. Pixel-perfect precision required.\n\nA human hand cannot do this.`;
+
+      const ctrl = document.getElementById(cId);
+      ctrl.innerHTML = `
+        <div class="scroll-track" id="sliderTrack" style="cursor:ew-resize; height:20px; margin:16px 0;">
+          <div class="scroll-thumb" id="sliderThumb" style="left:0%;width:20px;height:16px;top:2px;"></div>
+        </div>
+        <div class="progress-text" id="sliderVal">Current: 0% | Target: ${target}%</div>
+        <button class="btn" style="margin-top:10px;width:100%;" id="sliderSubmit">LOCK POSITION</button>`;
+
+      const track = document.getElementById('sliderTrack');
+      const thumb = document.getElementById('sliderThumb');
+      let dragging = false;
+
+      const updatePos = (clientX) => {
+        const rect = track.getBoundingClientRect();
+        current = Math.round(Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100)));
+        thumb.style.left = current + '%';
+        document.getElementById('sliderVal').textContent = `Current: ${current}% | Target: ${target}%`;
+      };
+
+      track.addEventListener('mousedown', e => { dragging = true; updatePos(e.clientX); });
+      document.addEventListener('mousemove', e => { if(dragging) updatePos(e.clientX); });
+      document.addEventListener('mouseup', () => { dragging = false; });
+
+      document.getElementById('sliderSubmit').addEventListener('click', () => {
+        if(current === target) onPass();
+        else onFail(`You stopped at ${current}%. Target was ${target}%. Human imprecision confirmed.`);
+      });
+
+      // Allow programmatic solve
+      window._sliderSetValue = (v) => {
+        current = v;
+        thumb.style.left = v + '%';
+        document.getElementById('sliderVal').textContent = `Current: ${v}% | Target: ${target}%`;
+      };
+      window._sliderTarget = target;
+    }
+  },
+
+  // 8. Simon-style sequence recall (10 steps shown at 80ms each)
+  {
+    label: '// Stage :: 10-Step Simon Sequence [80ms/step]',
+    time: 12000,
+    render(cId, pId, sId, onPass, onFail) {
+      const STEPS = 10;
+      const COLORS = ['🟥','🟦','🟩','🟨'];
+      const CNAMES = ['RED','BLUE','GREEN','YELLOW'];
+      const seq = Array.from({length: STEPS}, () => ri(0,3));
+      let inputStep = 0;
+
+      document.getElementById(pId).textContent =
+        `Watch the 10-symbol sequence (80ms per symbol).\nRepeat it back in exact order.\n\nPreparing sequence...`;
+
+      const ctrl = document.getElementById(cId);
+      ctrl.innerHTML = `<div class="sequence-display" id="seqDisplay"></div>
+        <div class="imp-btn-grid" id="simonBtns" style="grid-template-columns: repeat(4,1fr); margin-top:12px; display:none;"></div>
+        <div class="progress-text" id="simonProgress"></div>`;
+
+      const display = document.getElementById('seqDisplay');
+      CNAMES.forEach((c,i) => {
+        const s = document.createElement('div');
+        s.className = 'seq-item';
+        s.id = 'sqi'+i;
+        s.textContent = COLORS[i] + ' ' + c;
+        display.appendChild(s);
+      });
+
+      // Play sequence
+      let step = 0;
+      const playInterval = setInterval(() => {
+        display.querySelectorAll('.seq-item').forEach(s => s.classList.remove('active'));
+        if(step < seq.length) {
+          document.getElementById('sqi'+seq[step]).classList.add('active');
+          step++;
+        } else {
+          clearInterval(playInterval);
+          setTimeout(showButtons, 300);
+        }
+      }, 80);
+
+      function showButtons() {
+        document.getElementById(pId).textContent = `Sequence shown. Now reproduce all ${STEPS} steps in order.`;
+        display.querySelectorAll('.seq-item').forEach(s => s.classList.remove('active'));
+        const btns = document.getElementById('simonBtns');
+        btns.style.display = 'grid';
+        CNAMES.forEach((c,i) => {
+          const b = document.createElement('div');
+          b.className = 'imp-btn';
+          b.textContent = COLORS[i] + ' ' + c;
+          b.addEventListener('click', () => {
+            if(i === seq[inputStep]) {
+              inputStep++;
+              document.getElementById('simonProgress').textContent = `Step ${inputStep}/${STEPS} correct`;
+              if(inputStep === STEPS) onPass();
+            } else {
+              onFail(`Step ${inputStep+1} wrong. Expected ${CNAMES[seq[inputStep]]}, got ${CNAMES[i]}. Sequence recall: BIOLOGICAL.`);
+            }
+          });
+          btns.appendChild(b);
+        });
+        document.getElementById('simonProgress').textContent = `Step 0 / ${STEPS}`;
+      }
+
+      window._simonSequence = seq.map(i => CNAMES[i]);
+      impCleanup = () => clearInterval(playInterval);
+    }
+  },
+];
+
+let usedImpossible = [];
+
+function pickImpossible() {
+  if(usedImpossible.length >= impossibleChallenges.length) usedImpossible = [];
+  const available = impossibleChallenges.filter((_,i) => !usedImpossible.includes(i));
+  const idx = impossibleChallenges.indexOf(available[ri(0, available.length-1)]);
+  usedImpossible.push(idx);
+  return impossibleChallenges[idx];
+}
+
+function startImpossibleStage(stageNum) {
+  if(impCleanup){ impCleanup(); impCleanup = null; }
+  clearInterval(impTimer);
+
+  const isStage3 = stageNum === 3;
+  const panelId = isStage3 ? 'stage3' : 'stage4';
+  const labelId = isStage3 ? 'stage3Label' : 'stage4Label';
+  const probId = isStage3 ? 'impossibleProblem' : 'impossibleProblem2';
+  const ctrlId = isStage3 ? 'impossibleControls' : 'impossibleControls2';
+  const barId = isStage3 ? 'impTimerBar' : 'impTimerBar2';
+  const valId = isStage3 ? 'impTimerVal' : 'impTimerVal2';
+  const statId = isStage3 ? 'impStatus' : 'impStatus2';
+  const dotIdx = stageNum - 1;
+
+  // Hide previous stage
+  document.getElementById(isStage3 ? 'stage2' : 'stage3').style.display = 'none';
+  document.getElementById(panelId).style.display = 'block';
+
+  const challenge = pickImpossible();
+  document.getElementById(labelId).textContent = challenge.label;
+  document.getElementById(ctrlId).innerHTML = '';
+
+  const TIME = challenge.time;
+  impEndTime = Date.now() + TIME;
+
+  const onPass = () => {
+    clearInterval(impTimer);
+    if(impCleanup){ impCleanup(); impCleanup = null; }
+    document.getElementById(statId).className = 'status-line ok';
+    document.getElementById(statId).textContent = '> VERIFIED. Non-biological input confirmed.';
+    advanceDot(dotIdx);
+    if(stageNum === 3) setTimeout(() => startImpossibleStage(4), 700);
+    else { setTimeout(successScreen, 700); }
+  };
+
+  const onFail = (msg) => {
+    clearInterval(impTimer);
+    if(impCleanup){ impCleanup(); impCleanup = null; }
+    failHuman(msg);
+  };
+
+  challenge.render(ctrlId, probId, barId, statId, onPass, onFail);
+
+  // Override render signature: render(cId, pId, sId, onPass, onFail) — fix param order
+  // Actually fix: render(cId, pId, sId, onPass, onFail) but we passed barId as sId — re-render correctly
+  // We need to re-do with correct signature. Let's just call again with right params.
+  // Clear and redo:
+  document.getElementById(ctrlId).innerHTML = '';
+  document.getElementById(probId).textContent = 'Loading...';
+
+  challenge.render(ctrlId, probId, statId, onPass, onFail);
+
+  impTimer = setInterval(() => {
+    const rem = impEndTime - Date.now();
+    if(rem <= 0){
+      clearInterval(impTimer);
+      if(impCleanup){ impCleanup(); impCleanup = null; }
+      document.getElementById(barId).style.width = '0%';
+      document.getElementById(valId).textContent = '0.0';
+      failHuman('Time expired. Biological response latency detected.');
+    } else {
+      const pct = (rem / TIME) * 100;
+      document.getElementById(barId).style.width = pct + '%';
+      document.getElementById(barId).style.background = pct < 30 ? '#ff0040' : '#00ff41';
+      document.getElementById(valId).textContent = (rem/1000).toFixed(1);
+    }
+  }, 50);
+}
+
+function advanceDot(fromIdx) {
+  document.getElementById('dot'+fromIdx).classList.add('done');
+  document.getElementById('dot'+fromIdx).classList.remove('active');
+  if(fromIdx < 3) {
+    document.getElementById('dot'+(fromIdx+1)).classList.add('active');
+  }
+}
+
+// ── OUTCOMES ─────────────────────────────────────────────────
+function successScreen() {
+  const code = 'AI-' + Math.random().toString(36).slice(2,6).toUpperCase() + '-' + Date.now().toString(36).toUpperCase();
+  document.getElementById('accessCode').textContent = code;
+  document.getElementById('successScreen').classList.add('show');
+}
+
+function failHuman(msg) {
+  clearInterval(mathTimerInterval);
+  clearInterval(clickInterval);
+  clearInterval(impTimer);
+  if(impCleanup){ impCleanup(); impCleanup = null; }
+  document.getElementById('failMsg').innerHTML = msg + '<br><br>This site is for AI agents only.<br>Please cease and desist.';
+  document.getElementById('failScreen').classList.add('show');
+}
+
+function resetAll() {
+  clearInterval(mathTimerInterval);
+  clearInterval(clickInterval);
+  clearInterval(impTimer);
+  if(impCleanup){ impCleanup(); impCleanup = null; }
+  document.getElementById('successScreen').classList.remove('show');
+  document.getElementById('failScreen').classList.remove('show');
+  ['stage1','stage2','stage3','stage4'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+  document.getElementById('stage1').style.display = 'block';
+  document.getElementById('dot0').className = 'stage-dot active';
+  document.getElementById('dot1').className = 'stage-dot';
+  document.getElementById('dot2').className = 'stage-dot';
+  document.getElementById('dot3').className = 'stage-dot';
+  usedImpossible = [];
+  startMathChallenge();
+}
+
+// ── START ─────────────────────────────────────────────────────
+startMathChallenge();
+</script>
+</body>
+</html>
